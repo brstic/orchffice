@@ -4,7 +4,7 @@ _Last updated: 2027-01-02. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
-**The chat view's new look, and Ctrl K** (2027-01-02, asked for by an owner; [CHAT-VIEW.md](CHAT-VIEW.md)): not live yet. Unit tests, and looked at in Chromium on a development office as an owner, a colleague and a visitor, by day and by night, at 390 to 1440 px. Not looked at: Safari, Firefox, a real phone.
+**The chat view's new look, and Ctrl K** (2027-01-02, asked for by an owner; [CHAT-VIEW.md](CHAT-VIEW.md)): live since 2027-01-02 (2027.102.1956). Unit tests, and looked at in Chromium on a development office as an owner, a colleague and a visitor, by day and by night, at 390 to 1440 px. Not looked at: Safari, Firefox, a real phone.
 
 **What an employee always knows** (2027-01-01; [CONTEXT.md](CONTEXT.md), "Which facts fit"): **live since 2027-01-01** (2027.101.2114). Every employee gets the office's rules again: 16 missed some before; asked of the live office after the release, none of 67 does. Not seen yet: an employee writing over an old note.
 

@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2027-01-02 — The chat view is arranged like a chat app, in the office's own colours
+
+An owner asked for the chat view to be as clear as another chat app of theirs, and to take what is good from it.
+
+- **The arrangement, not the colours.** A palette and letters of its own were tried and taken out the same day on the owner's word: the chat and the 3D office are one product and look like one.
+- **The conversation stays one component** (`talk.tsx`) for both. Two would drift apart; what differs is in `chat.css` under `.co`.
+- **Not taken: diagrams drawn from code in an answer.** In the whole history of the office no answer held one, and the library is larger than the chat itself.
+
 ## 2027-01-01 — One's own notes have a share of the context, and those about finished tickets wait
 
 An employee's pack is capped at 24,000 characters, and their own notes came first, the oldest first. Most of those notes say where a ticket stands, and nobody took them out when it was done, so they pushed out the office's rules and the project's facts for the very people who work the most.

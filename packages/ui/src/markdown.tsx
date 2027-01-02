@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 
 /**
  * A small Markdown renderer for what agents write: headings, emphasis, inline
@@ -8,6 +8,38 @@ import { Fragment, type ReactNode } from 'react';
  */
 export function Markdown({ text, className }: { text: string; className?: string }) {
   return <div className={`md ${className ?? ''}`}>{blocks(String(text ?? '').replace(/\r\n?/g, '\n').split('\n'))}</div>;
+}
+
+/** Puts text on the clipboard; where the page may not (an address without TLS), through a hidden field. False when neither works. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const box = document.createElement('textarea');
+    box.value = text;
+    box.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+    document.body.append(box);
+    box.select();
+    const done = document.execCommand('copy');
+    box.remove();
+    return done;
+  }
+}
+
+/** A button that copies: says so for a moment, or that it could not. */
+export function CopyButton({ text, label = 'Copy', className }: { text: string; label?: string; className?: string }) {
+  const [said, setSaid] = useState<'copied' | 'failed' | null>(null);
+  useEffect(() => {
+    if (!said) return;
+    const t = setTimeout(() => setSaid(null), 1600);
+    return () => clearTimeout(t);
+  }, [said]);
+  return (
+    <button type="button" className={className} data-found-skip onClick={async () => setSaid((await copyText(text)) ? 'copied' : 'failed')} aria-live="polite">
+      {said === 'copied' ? 'Copied' : said === 'failed' ? 'Could not copy' : label}
+    </button>
+  );
 }
 
 const SAFE_URL = /^(https?:\/\/|mailto:)/i;
@@ -134,9 +166,15 @@ function blocks(lines: string[]): ReactNode[] {
       while (i < lines.length && !new RegExp(`^\\s*${fence[1]![0] === '`' ? '`' : '~'}{${fence[1]!.length},}\\s*$`).test(lines[i]!)) body.push(lines[i++]!);
       i++;
       out.push(
-        <pre key={key()} className="md-code" data-lang={fence[2] || undefined}>
-          <code>{body.join('\n')}</code>
-        </pre>,
+        <div key={key()} className="md-block">
+          <div className="md-block-bar">
+            <span>{fence[2] || 'text'}</span>
+            <CopyButton text={body.join('\n')} className="md-copy" />
+          </div>
+          <pre className="md-code" data-lang={fence[2] || undefined}>
+            <code>{body.join('\n')}</code>
+          </pre>
+        </div>,
       );
       continue;
     }

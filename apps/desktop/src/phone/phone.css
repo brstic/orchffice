@@ -87,7 +87,7 @@
   font-size: 20px;
   line-height: 26px;
 }
-.co-phone .co-search input {
+.co-phone .co .co-search input {
   height: 44px;
 }
 .co-phone .co-me-btn {
@@ -624,4 +624,49 @@
   min-height: 44px;
   padding-inline: 14px;
   border-radius: 22px;
+}
+
+/* ───────────── the conversation on a phone: the chat's own look, the whole width ───────────── */
+.co-phone .co .talk-thread {
+  padding: 16px 16px 12px;
+}
+.co-phone .co .talk-row {
+  gap: 10px;
+}
+.co-phone .co .talk-me {
+  max-width: 86%;
+}
+.co-phone .co :is(.talk-note, .talk-fold),
+.co-phone .co .talk-group {
+  margin-left: 0;
+}
+.co-phone .co .talk-thread > .card {
+  margin-left: 0 !important;
+}
+.co-phone .co .talk-compose {
+  padding: 4px 10px 10px;
+}
+.co-phone .co :is(.talk-live, .talk-mind) {
+  padding: 0 16px;
+}
+.co-phone .co .talk-tool {
+  min-width: 44px;
+  justify-content: center;
+}
+.co-phone .co .talk-send {
+  width: 44px;
+  height: 44px;
+}
+/* (Small words in a line of text, not targets on their own row: the finger has the whole line's height around them.) */
+.co-phone .talk-act,
+.co-phone .md-copy {
+  min-height: 32px;
+  min-width: 44px;
+}
+.co-phone .co .co-search input {
+  padding-right: 12px;
+}
+/* (Who it is and how they are is in the head already: no tab over the box here.) */
+.co-phone .co .talk-top {
+  display: none;
 }

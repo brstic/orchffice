@@ -258,6 +258,17 @@
   background: var(--oe-surface-2);
   border-color: var(--oe-line);
 }
+.oe .oe-md .md-block {
+  background: var(--oe-surface-2);
+  border-color: var(--oe-line);
+}
+.oe .oe-md .md-block-bar {
+  border-color: var(--oe-line);
+  color: var(--oe-muted);
+}
+.oe .oe-md .md-block pre.md-code {
+  background: none;
+}
 .oe .oe-md a {
   color: color-mix(in srgb, var(--oe-accent) 75%, var(--oe-text));
 }

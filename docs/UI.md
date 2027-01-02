@@ -176,6 +176,10 @@ Where it is: an employee's **Also works on** (Settings), a project's **Builds on
 
 **Checked:** the UI suite's steps that talk (the first word to a new hire, a reply in Markdown, an answer after I walked away, a file from an employee, a routine — now made with the Repeat icon, its pill and minutes seen, and the box back to *Send* after). Looked at in the development office (`talk-repeat-on.png`, `routine.png`). **Not looked at:** the stop square while somebody works, by hand; a browser tab (the window is the same component); a member's own employee.
 
+### Small things of a conversation (2027-01-02)
+
+The same in the 3D office and in the [chat view](CHAT-VIEW.md): **Copy** under every message (shown on hover, always on a touch screen) and on every block of code, which also says its language. **Updates are folded**: when four or more notes (started, done, report) come one after another, the newest two stay and the rest wait behind "N earlier updates" (`lib/talk-fold.ts`); what was said is never folded, and a note found by searching opens its run. **The way back down**: scrolled up, a round button leads to the newest line, and says *New message* when something arrived meanwhile; sending a message goes down by itself. **An empty conversation** offers four first questions, put into the box for the person to send.
+
 ### The whole conversation, and searching it (2026-11-22)
 
 The owner: "in Talk (F) I must see the whole history of the conversation, and be able to search through it — now it lets me see only as much as the current session". It showed what the office's state still carried — the newest **300 messages of the whole office** and the newest **400 events** of the employee, cut to the last 120 lines — so with a busy office the conversation began a day or so back.

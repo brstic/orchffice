@@ -2,6 +2,11 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2027-01-02
+- **The chat view has a new look** (`CHAT-VIEW.md`, asked for by an owner): the conversation as one column of text, a message box that says who answers, on what model and on which task, the team under *Needs someone / At work / Away* or by project, and a side bar that hides (Ctrl `\`).
+- **Ctrl K in the chat view** goes to any person, task, project or window by typing.
+- **Talk, everywhere** (`UI.md`, "Talk"): Copy on messages and code, long runs of updates folded, a way back down that says when something new has arrived, and first questions for an empty conversation.
+
 ## 2027-01-01
 - **Fixed: a colleague now hears what is said at their desk** (`ALIVE-V2.md`, "heard"). An employee who walked over with news, a question or an offered hand was seen by people only; the colleague never got the words and nobody answered. Live since 2027-01-01 (2027.101.2330); a real answered visit not seen yet.
 - **Fixed: lessons lost their end** (`learning/capture.md`, "A lesson is kept whole"). Nearly a quarter of what employees had learned was cut in the middle of a sentence. Live since 2027-01-01 (2027.101.2322); not seen yet on a lesson an employee recorded.

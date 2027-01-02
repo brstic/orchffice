@@ -29,8 +29,48 @@ export function matchesWords(text: string, typed: string): boolean {
   return words.every((w) => hay.includes(w));
 }
 
+/** Who is called what was typed: a name of which a word begins with it before one that only holds it ("a": Ava before Emma). */
+export function calledFirst<P extends { name: string }>(people: readonly P[], typed: string): P[] {
+  const want = fold(typed).trim();
+  const begins = (p: P) => ` ${fold(p.name)}`.includes(` ${want}`);
+  return [...people.filter(begins), ...people.filter((p) => !begins(p))];
+}
+
 /**
  * What a colleague's name opens: the conversation, or — for a visitor, who may not talk to anybody — who they are,
  * instead of a conversation that never comes.
  */
 export const opensOnTap = (role: string | null | undefined): 'talk' | 'person' => (mayOpenPanel(role, 'talk') ? 'talk' : 'person');
+
+/** One heading of the team's list, and who is under it. */
+export interface TeamGroup<P> {
+  id: string;
+  title: string;
+  people: P[];
+}
+type Stated = { project: string | null; state: { tone: string; dot: string } };
+
+/**
+ * The team under headings. By `state`: who wants somebody, who is at work or free, who is away — a heading changes only
+ * when somebody starts to wait or leaves, so the list does not jump with every step they take. By `project`: the
+ * projects by name, those on none last. The order inside a heading is the one given; an empty heading is not listed.
+ */
+export function teamGroups<P extends Stated>(team: readonly P[], by: 'state' | 'project', projectName: (id: string) => string | undefined): TeamGroup<P>[] {
+  if (by === 'state') {
+    const wants = (p: P) => p.state.tone !== 'calm';
+    const away = (p: P) => !wants(p) && p.state.dot === 'off';
+    return [
+      { id: 'wants', title: 'Needs someone', people: team.filter(wants) },
+      { id: 'here', title: 'At work', people: team.filter((p) => !wants(p) && !away(p)) },
+      { id: 'away', title: 'Away', people: team.filter(away) },
+    ].filter((g) => g.people.length);
+  }
+  const groups = new Map<string, TeamGroup<P>>();
+  for (const p of team) {
+    const name = p.project ? projectName(p.project) : undefined;
+    const id = name ? p.project! : '';
+    if (!groups.has(id)) groups.set(id, { id: `project:${id}`, title: name ?? 'No project', people: [] });
+    groups.get(id)!.people.push(p);
+  }
+  return [...groups.entries()].sort(([a, x], [b, y]) => (a === '' ? 1 : b === '' ? -1 : x.title.localeCompare(y.title))).map(([, g]) => g);
+}

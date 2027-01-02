@@ -209,4 +209,4 @@ export function Provenance({ kind }: { kind: 'measured' | 'reported' | 'unavaila
   );
 }
 
-export { Markdown } from './markdown.tsx';
+export { CopyButton, Markdown, copyText } from './markdown.tsx';

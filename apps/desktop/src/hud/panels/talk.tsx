@@ -1,12 +1,13 @@
 import { cloneElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import type { Message, OrchestratorEvent, SaidFile, SessionPulse } from '@orchffice/contracts';
-import { ACTIVITY_LABEL, ROUTINE_LIMITS, isTalkEvent, isTalkMessage, talkReply } from '@orchffice/contracts';
+import { ACTIVITY_LABEL, ROUTINE_LIMITS, isTalkEvent, isTalkMessage, modelLabel, talkReply } from '@orchffice/contracts';
 import { useFoundMarks, useSettled } from '../../lib/found.tsx';
-import { Avatar, Badge, Button, Markdown, Window, clock } from '@orchffice/ui';
+import { Avatar, Badge, Button, CopyButton, Markdown, Window, clock } from '@orchffice/ui';
 import { api, serverBase } from '../../lib/api.ts';
 import { draftKey, useDraft } from '../../lib/draft.ts';
 import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice, machineOffline } from '../../lib/store.ts';
 import { NO_TRAIL, stepInto, toneOf, took, withKeys } from '../../lib/live-line.ts';
+import { foldNotes, type FoldedNotes } from '../../lib/talk-fold.ts';
 import { waitingForLines } from '../../lib/views.ts';
 import { QuestionBody, act } from '../core.tsx';
 import { registerPanel } from './index.tsx';
@@ -74,6 +75,15 @@ const StopGlyph = () => (
 );
 
 const WORKING = new Set(['thinking', 'reading', 'coding', 'testing', 'debugging', 'running_command', 'researching', 'planning', 'reviewing', 'delegating']);
+
+/** What a conversation that has nothing in it yet can begin with: put in the box, sent by the person. */
+const BEGIN: Array<[string, string]> = [
+  ['What are you working on?', 'What are you working on right now, and how far is it?'],
+  ['What did you do today?', 'Summarise what you did today: what is finished, what is not, and what is next.'],
+  ['What waits for me?', 'Is there anything you need from me — a decision, an access, an answer?'],
+  ['What would you do next?', 'Look over the project and tell me the three most useful things to do next, and why.'],
+];
+const tokensWord = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 
 /** What each kind of line in the feed is called, in the small label in front of it. */
 const NOTE_WORD: Record<string, string> = { good: 'done', bad: 'stuck', start: 'started', ask: 'asks', report: 'report', info: 'note' };
@@ -201,6 +211,11 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
   const pending = usePendingFiles(arg, (why) => useOffice.getState().toast(why, 'error'));
   const picker = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  // Scrolled up to read: a way back down, which says so when something new has arrived meanwhile.
+  const [away, setAway] = useState(false);
+  const [fresh, setFresh] = useState(false);
+  /** Runs of notes this person has opened (`foldNotes`). */
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
   // The whole conversation, not only what the office's state still carries (its newest 300 messages of the whole office):
   // read from the server a page at a time going back (`GET /employees/:id/talk`), as the thread is scrolled up.
   const [older, setOlder] = useState<Older>(NO_OLDER);
@@ -229,6 +244,9 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
   );
   useEffect(() => {
     setOlder(NO_OLDER);
+    setAway(false);
+    setFresh(false);
+    setUnfolded(new Set());
     stick.current = true;
     loading.current = false;
     void fetchPage('limit=200', false);
@@ -335,6 +353,15 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
 
   // New lines at the bottom keep the thread there — unless you scrolled up to read; a page put in above keeps your place.
   const lastId = lines[lines.length - 1]?.id;
+  const seenLast = useRef<string | null>(null);
+  useEffect(() => void (seenLast.current = null), [arg]);
+  const toBottom = () => {
+    stick.current = true;
+    setFresh(false);
+    setAway(false);
+    bottom.current?.scrollIntoView({ block: 'end' });
+  };
+  const rows = useMemo(() => foldNotes(lines, dayOf), [lines]);
   useLayoutEffect(() => {
     const el = thread.current;
     if (!el) return;
@@ -344,6 +371,8 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
       return;
     }
     if (stick.current && !focus) bottom.current?.scrollIntoView({ block: 'end' });
+    else if (seenLast.current && lastId && seenLast.current !== lastId) setFresh(true);
+    seenLast.current = lastId ?? null;
   }, [lines.length, lastId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setTimeout(() => input.current?.focus(), 30);
@@ -410,6 +439,8 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
       }
       setText('');
       pending.clear();
+      // What one has just said is looked at, wherever one was reading.
+      toBottom();
     } catch (err) {
       s.toast((err as Error).message, 'error');
     } finally {
@@ -503,17 +534,28 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
         ref={thread}
         onScroll={(ev) => {
           const el = ev.currentTarget;
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          const left = el.scrollHeight - el.scrollTop - el.clientHeight;
+          stick.current = left < 80;
+          setAway(left > 320);
+          if (left < 80) setFresh(false);
           if (el.scrollTop < 120) earlier();
         }}
         data-talk-thread
       >
-        {lines.length === 0 && (
-          <div className="empty">
-            <strong>Say what you need.</strong>
+        {lines.length === 0 && !older.loading && (
+          <div className="talk-hello" data-talk-hello>
+            <Avatar appearance={e.appearance} size={64} offline={!live} />
+            <h3>{e.name}</h3>
             <p>
-              {e.name} works in {folder ? 'the folder above' : 'their folder'}. Your words go into their real {e.executionMode === 'codex_managed' ? 'Codex' : 'Claude Code'} session; their answer appears here when the turn ends.
+              Say what you need. Your words go into their real {e.executionMode === 'codex_managed' ? 'Codex' : 'Claude Code'} session; their answer appears here when the turn ends.
             </p>
+            <div className="talk-begin">
+              {BEGIN.map(([label, words]) => (
+                <button key={label} type="button" onClick={() => (setText(words), input.current?.focus())}>
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
         {lines.length > 0 && (
@@ -529,13 +571,35 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
             )}
           </div>
         )}
-        {lines.map((l, i) => [
-          dayOf(l.ts) !== (i ? dayOf(lines[i - 1]!.ts) : '') && (
+        {rows.flatMap((row): Array<Line | (FoldedNotes<Line> & { open: boolean })> => {
+          if (row.kind !== 'fold') return [row];
+          const open = unfolded.has(row.id) || row.lines.some((l) => l.id === focus);
+          return open ? [{ ...row, open }, ...row.lines] : [{ ...row, open }];
+        }).map((l, i, all) => [
+          dayOf(l.ts) !== (i ? dayOf(all[i - 1]!.ts) : '') && (
             <div key={`day-${l.id}`} className="talk-day" data-found-skip>
               <span>{dayLabel(l.ts)}</span>
             </div>
           ),
-          marked(l.id, focus === l.id, l.kind === 'boss' ? (
+          l.kind === 'fold' ? (
+            <button
+              key={`fold-${l.id}`}
+              type="button"
+              className="talk-fold"
+              aria-expanded={l.open}
+              data-found-skip
+              data-talk-fold={l.lines.length}
+              onClick={() =>
+                setUnfolded((was) => {
+                  const next = new Set(was);
+                  if (!next.delete(l.id)) next.add(l.id);
+                  return next;
+                })
+              }
+            >
+              {l.open ? 'Fold these updates' : `${l.lines.length} earlier updates`}
+            </button>
+          ) : marked(l.id, focus === l.id, l.kind === 'boss' ? (
             <div key={l.id} className="talk-row talk-row-me">
               <div className="talk-bubble talk-me">
                 <SaidFilesOf employeeId={e.id} files={l.files} />
@@ -546,6 +610,7 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
                   <span title={l.delivery === 'confirmed' ? 'Claude Code acknowledged receiving it' : l.delivery === 'sent' ? 'Typed into the terminal; not acknowledged (yet)' : l.delivery === 'queued' ? 'Waiting until the session is between turns' : 'Could not be delivered'}>
                     {l.delivery === 'confirmed' ? '✓ received' : l.delivery === 'sent' ? 'sent' : l.delivery === 'queued' ? 'waiting for a free moment…' : l.delivery}
                   </span>
+                  {l.text.trim() && <CopyButton text={l.text} className="talk-act" />}
                 </div>
               </div>
             </div>
@@ -574,6 +639,7 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
                 <Markdown text={l.text} />
                 <div className="talk-meta">
                   {clock(l.ts)} · {l.to ? <span className="talk-via">sent to {l.to}</span> : 'from their session'}
+                  <CopyButton text={l.text} className="talk-act" />
                 </div>
               </div>
             </div>
@@ -596,6 +662,16 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
         {!hooks && live && <div className="talk-note talk-note-info">This session has no hooks, so replies cannot be captured here — open the terminal to read them.</div>}
         <div ref={bottom} />
       </div>
+      {(away || fresh) && (
+        <div className="talk-down-at">
+          <button type="button" className={`talk-down ${fresh ? 'talk-down-new' : ''}`} onClick={toBottom} data-talk-down={fresh ? 'new' : ''} aria-label={fresh ? 'New message: go down to it' : 'Go down to the newest'}>
+            {fresh && 'New message'}
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M12 5v14M6 13l6 6 6-6" />
+            </svg>
+          </button>
+        </div>
+      )}
       {live && <LiveLine name={e.name} activity={activity} detail={session?.activityDetail ?? null} saying={session?.saying ?? null} since={session?.activitySince ?? null} working={WORKING.has(activity)} task={task} pulse={session?.pulse ?? null} />}
       <div
         className={`talk-compose ${over ? 'talk-compose-over' : ''}`}
@@ -607,6 +683,21 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
         onDragLeave={(ev) => !ev.currentTarget.contains(ev.relatedTarget as Node | null) && setOver(false)}
         onDrop={(ev) => (setOver(false), pending.onDrop(ev))}
       >
+        {/* (Seen in the chat view only, chat.css: who answers and on what; at the right the task in hand and how much the conversation holds.) */}
+        <div className="talk-top">
+          <button type="button" className="talk-tab" onClick={() => s.openPanel('employee', e.id)} title={`Open ${e.name}'s profile`}>
+            <b>{e.name}</b>
+            {(session?.model ?? e.model) && <span>{modelLabel((session?.model ?? e.model)!)}</span>}
+          </button>
+          <span className="talk-top-rest">
+            {task && (
+              <button type="button" className="talk-on" onClick={() => s.openPanel('task', task.id)} title={task.title}>
+                on <span className="talk-key">{task.key}</span>
+              </button>
+            )}
+            {!!session?.usage?.context?.tokens && <span title="How much their conversation holds now, in tokens, as their machine last measured it">{tokensWord(session.usage.context.tokens)} in context</span>}
+          </span>
+        </div>
         {/* One box, as in a chat: what goes with the message on top, the words, and under them the few things a message can be. */}
         <div className="talk-box" onMouseDown={(ev) => ev.target === ev.currentTarget && (ev.preventDefault(), input.current?.focus())}>
           <PendingStrip files={pending.files} onRemove={pending.remove} onRetry={pending.retry} />
@@ -664,6 +755,7 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
             <input ref={picker} type="file" multiple hidden onChange={(ev) => (pending.add([...(ev.target.files ?? [])]), (ev.target.value = ''))} />
             <button type="button" className="talk-tool" data-talk-tool="attach" aria-label="Attach files" title="Attach a picture or a document. A screenshot can simply be pasted (Ctrl+V), and files dropped here." onClick={() => picker.current?.click()}>
               <ClipGlyph />
+              <span className="talk-tool-word" data-word="Attach" aria-hidden />
             </button>
             <button
               type="button"
@@ -676,9 +768,11 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
               onClick={() => setAsTask(!asTask)}
             >
               <TaskGlyph />
+              <span className="talk-tool-word" data-word="Task" aria-hidden />
             </button>
             <button type="button" className="talk-tool" data-talk-tool="repeat" aria-pressed={repeat.on} aria-label="Repeat every few minutes" title={`Repeat: the office hands this to ${e.name} every few minutes (a routine)`} onClick={() => setRepeat({ on: !repeat.on, minutes: repeat.minutes })}>
               <RepeatGlyph />
+              <span className="talk-tool-word" data-word="Repeat" aria-hidden />
             </button>
             <span className="talk-tools-gap" />
             {working && !text.trim() && !pending.files.length ? (
